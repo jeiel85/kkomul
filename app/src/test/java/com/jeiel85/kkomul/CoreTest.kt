@@ -130,12 +130,18 @@ class CoreTest {
     }
 
     @Test fun `a careful player gets a long way, and every round can be played`() {
-        val scores = ArrayList<Int>()
+        val scores = ArrayList<Int>(); var fruits = 0
         for (seed in 1..40) {
-            val g = Garden(seed = seed); g.turn(UP); var guard = 0
-            while (!g.over && guard++ < 900_000) { if (g.since == g.pace - 1) steer(g); g.tick(); if (g.since == 0) g.sound() }
-            assertTrue("seed $seed came to an end", g.over); scores.add(g.score); assertEquals(3 + g.eaten + (g.body.size - 3 - g.eaten), g.body.size); assertTrue(g.score >= g.eaten)
+            val g = Garden(seed = seed); g.turn(UP); var guard = 0; var eaten = 0; var points = 0
+            while (!g.over && guard++ < 900_000) {
+                if (g.since == g.pace - 1) steer(g); val leaves = g.eaten; val had = g.score; val kind = g.fruitKind; val long = g.body.size; val what = g.tick(); if (g.since == 0) g.sound()
+                // Whatever is eaten makes it one longer; a leaf is a point, a fruit what that fruit is worth. Nothing else changes the score or the length.
+                if (what and ATE != 0) { assertEquals(long + 1, g.body.size); if (g.eaten == leaves) { eaten++; points += POINTS[kind]; assertEquals(had + POINTS[kind], g.score) } else { assertEquals(leaves + 1, g.eaten); assertEquals(had + 1, g.score) } }
+                else { assertEquals(long, g.body.size); assertEquals(had, g.score); assertEquals(leaves, g.eaten) }
+            }
+            assertTrue("seed $seed came to an end", g.over); scores.add(g.score); assertEquals(3 + g.eaten + eaten, g.body.size); assertEquals(g.eaten + points, g.score); fruits += eaten
         }
+        assertTrue("fruits were eaten on the way: $fruits", fruits > 40)
         println("careful: scores " + scores.sorted())
         assertTrue("the careful player's rounds: ${scores.sorted()}", scores.sorted()[scores.size / 2] >= 45 && scores.min() >= 15)
     }
@@ -152,6 +158,20 @@ class CoreTest {
         for (wrong in listOf("", "x", "2;" + good.drop(1).joinToString(";"), good.dropLast(1).joinToString(";"), g.log + ";1", bad(1, "0"), bad(2, "4"), bad(3, "2"), bad(5, "-1"), bad(5, "1"), bad(6, "999"), bad(7, "99"), bad(8, "165"), bad(8, good[15].substringBefore(".")),
             bad(9, "165"), bad(13, "0"), bad(14, "0.1.2"), bad(15, good[15].substringAfter(".")), bad(15, good[15] + "." + good[15].substringBefore(".")), bad(15, "0.5.6"), bad(16, good[15].substringBefore(".")), bad(16, "x")))
             assertEquals(wrong.take(60), fresh, Garden(wrong, 5).log)
+    }
+
+    @Test fun `a fruit and waiting turns are written down too`() {
+        val f = bed("5,8 5,9 5,10 5,11 5,12 5,13 5,14 4,14", "0,0", fruit = "9,2", kind = BERRY, eaten = 5, left = 200); val plain = f.log
+        assertTrue(f.turn(RIGHT)); assertTrue(f.turn(DOWN)); assertEquals("1.2", f.log.split(";")[14])
+        val back = Garden(f.log, 1); assertEquals(f.log, back.log); assertEquals(square(9, 2), back.fruit); assertEquals(BERRY, back.fruitKind); assertEquals(200, back.fruitLeft)
+        // Both go on alike: the two turns are taken with the next two moves, and the fruit's time runs on.
+        repeat(3 * pace(5)) { f.tick(); back.tick(); assertEquals(f.log, back.log) }
+        assertEquals(square(6, 10), back.head); assertEquals(DOWN, back.way); assertEquals(200 - 3 * pace(5), back.fruitLeft); assertEquals("", back.log.split(";")[14])
+        // What could not have come about is not taken: a fruit that is no fruit or has no time or too much, one lying where something else is, points no fruits could have brought, a stone too early.
+        val fresh = Garden("", 5).log; val good = plain.split(";"); fun bad(at: Int, part: String) = good.toMutableList().also { it[at] = part }.joinToString(";")
+        assertEquals(plain, Garden(plain, 5).log)
+        for (wrong in listOf(bad(10, "0"), bad(10, "3"), bad(11, "0"), bad(11, "${FRUIT_STAYS + 1}"), bad(9, good[8]), bad(9, good[15].substringBefore(".")), bad(5, "6"), bad(5, "7"), bad(5, "8"), bad(16, "0"), bad(14, "1.2.3"), bad(14, "4")))
+            assertEquals(wrong.take(70), fresh, Garden(wrong, 5).log)
     }
 
     @Test fun `another round and the best so far`() {

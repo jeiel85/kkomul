@@ -55,6 +55,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.jeiel85.kkomul.R
 import com.jeiel85.kkomul.core.*
 import kotlin.math.abs
@@ -104,6 +106,7 @@ private const val RULES = "애벌레는 한번 출발하면 멈추지 않아요.
     "울타리나 돌, 자기 몸에 부딪히면 끝나요.\n\n" +
     "화면에서 나갔다 오거나 이 창을 닫은 뒤에는 멈춰 있다가, 밀거나 화살표를 누르면 다시 가요."
 private val TO = listOf("위로", "오른쪽으로", "아래로", "왼쪽으로")
+private val FACING = listOf("위쪽", "오른쪽", "아래쪽", "왼쪽")
 
 /**
  * The whole screen: the score, the bed, the four arrows.
@@ -130,7 +133,10 @@ fun Plot(garden: Garden, best: Best, sound: Sounds, soundOn: Boolean, setSound: 
      * Whether a caterpillar that had set off is waiting to be sent on: after the garden was out of sight, after the rules were open, and when a round
      * that was under way is opened again. It goes on with the next push or arrow, so that nobody comes back to a caterpillar already running.
      */
-    var held by remember { mutableStateOf(false) }
+    var held by remember { mutableStateOf(garden.began && !garden.over) }
+    fun hold() { if (garden.began && !garden.over && !held) { held = true; tell?.invoke("held") } }
+    // (It is held the moment the garden leaves the front, not a frame later: the screen may not be drawn again before it is gone, and then nothing here would notice.)
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { hold() }
     val art = Art(
         ImageBitmap.imageResource(R.drawable.head), ImageBitmap.imageResource(R.drawable.body),
         listOf(ImageBitmap.imageResource(R.drawable.leaf), ImageBitmap.imageResource(R.drawable.apple), ImageBitmap.imageResource(R.drawable.berry)), ImageBitmap.imageResource(R.drawable.stone),
@@ -142,7 +148,7 @@ fun Plot(garden: Garden, best: Best, sound: Sounds, soundOn: Boolean, setSound: 
     val paused = sheet != "" || !awake || over || frozen
 
     LaunchedEffect(paused) {
-        if (paused) { if (garden.began && !garden.over && !held) { held = true; tell?.invoke("held") }; return@LaunchedEffect }
+        if (paused) { hold(); return@LaunchedEffect }
         var last = 0L
         while (true) {
             val now = withFrameNanos { it }; val passed = if (last == 0L) 0f else ((now - last) / 1e9f).coerceAtMost(.1f); last = now
@@ -214,7 +220,7 @@ fun Plot(garden: Garden, best: Best, sound: Sounds, soundOn: Boolean, setSound: 
             @Composable fun Bed(modifier: Modifier) = BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
                 // (The side of a square, as the bed is drawn: the words before the start lie on the bed's lowest rows, which the caterpillar has not reached yet.)
                 val side = minOf(maxWidth / (COLS + 2 * EDGE), maxHeight / (ROWS + 2 * EDGE))
-                val says = "텃밭. 애벌레 머리 ${x(g.head) + 1}칸 ${y(g.head) + 1}줄, ${WAYS[g.way]}쪽, 길이 ${g.body.size}마디" +
+                val says = "텃밭. 애벌레 머리 ${x(g.head) + 1}칸 ${y(g.head) + 1}줄, ${FACING[g.way]}, 길이 ${g.body.size}마디" +
                     (if (g.leaf >= 0) ". 잎 ${x(g.leaf) + 1}칸 ${y(g.leaf) + 1}줄" else "") + (if (g.fruit >= 0) ". ${FOODS[g.fruitKind]} ${x(g.fruit) + 1}칸 ${y(g.fruit) + 1}줄" else "") + (if (g.stones.isNotEmpty()) ". 돌 ${g.stones.size}개" else "")
                 Canvas(
                     Modifier.fillMaxSize().semantics { contentDescription = says }
@@ -228,7 +234,8 @@ fun Plot(garden: Garden, best: Best, sound: Sounds, soundOn: Boolean, setSound: 
             /** An arrow to turn with. It takes the touch as soon as the finger is down. */
             @Composable fun Key(way: Int, modifier: Modifier) = Canvas(
                 modifier.told("key $way").clip(RoundedCornerShape(16.dp)).background(PANEL.copy(alpha = .88f))
-                    .pointerInput(way) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false).consume(); turn(way) } }
+                    // (The rest of the touch is taken too: a finger that slides off the arrow is not a push on the garden as well.)
+                    .pointerInput(way) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false).consume(); turn(way); do { val e = awaitPointerEvent(); e.changes.forEach { it.consume() } } while (e.changes.any { it.pressed }) } }
                     .semantics { contentDescription = TO[way]; role = Role.Button; onClick { turn(way); true } },
             ) {
                 val r = minOf(size.width, size.height) * .2f; val c = Offset(size.width / 2, size.height / 2)

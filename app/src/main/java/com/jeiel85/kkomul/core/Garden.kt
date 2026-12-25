@@ -133,7 +133,7 @@ class Garden(saved: String = "", seed: Int = Random.nextInt(1, 1_000_000)) {
         if (next == fruit) { score += POINTS[fruitKind]; fruit = -1; fruitLeft = 0; return what }
         score += POINTS[LEAF]; eaten++; leaf = -1; leaf = free(far = false)
         // (A bed with no empty square left has been eaten bare: the round is over, and well.)
-        if (leaf < 0) { over = true; return what }
+        if (leaf < 0) { over = true; fruit = -1; fruitLeft = 0; return what }
         if (eaten % FRUIT_EVERY == 0 && fruit < 0) { val at = free(far = false); if (at >= 0) { fruit = at; fruitKind = if (eaten % (FRUIT_EVERY * 3) == 0) BERRY else APPLE; fruitLeft = FRUIT_STAYS; what = what or FRUIT_CAME } }
         if (eaten % STONE_EVERY == 0 && stones.size < STONES) { val at = free(far = true); if (at >= 0) { stones.add(at); what = what or STONE_CAME } }
         return what

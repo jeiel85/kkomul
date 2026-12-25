@@ -95,8 +95,8 @@ def garden(xml=None):
     xml = xml or screen(); g = {"xml": xml, "score": None, "head": None, "panel": None}
     for w in says(xml):
         if x := re.fullmatch(r"점수 (\d+)", w): g["score"] = int(x[1])
-        elif x := re.match(r"텃밭\. 애벌레 머리 (\d+)칸 (\d+)줄, (위|오른쪽|아래|왼쪽)쪽, 길이 (\d+)마디(?:\. 잎 (\d+)칸 (\d+)줄)?", w):
-            g["head"] = (int(x[2]) - 1) * COLS + int(x[1]) - 1; g["way"] = ("위", "오른쪽", "아래", "왼쪽").index(x[3]); g["long"] = int(x[4]); g["leaf"] = (int(x[6]) - 1) * COLS + int(x[5]) - 1 if x[5] else -1
+        elif x := re.match(r"텃밭\. 애벌레 머리 (\d+)칸 (\d+)줄, (위쪽|오른쪽|아래쪽|왼쪽), 길이 (\d+)마디(?:\. 잎 (\d+)칸 (\d+)줄)?", w):
+            g["head"] = (int(x[2]) - 1) * COLS + int(x[1]) - 1; g["way"] = ("위쪽", "오른쪽", "아래쪽", "왼쪽").index(x[3]); g["long"] = int(x[4]); g["leaf"] = (int(x[6]) - 1) * COLS + int(x[5]) - 1 if x[5] else -1
         elif x := re.fullmatch(r"(\d+)점", w): g["panel"] = "over"; g["total"] = int(x[1])
     return g if g["score"] is not None and (g["head"] is not None or g["panel"]) else None
 def saved():
@@ -196,8 +196,8 @@ apple = [w for w in log.said("ate", t0) if w[1] == "1"]; check(bool(apple) != bo
 if apple: ate = log.said("ate", t0); check(int(apple[0][2]) == 3 + sum(1 for w in ate[:ate.index(apple[0])] if w[1] == "0"), f"an apple is three points: {apple[0]}")
 
 # Out of sight it stands still, and it waits to be sent on when the garden is back.
-t = go(); check(log.wait("at", 8, t) is not None, "it goes on"); sh("input keyevent 3"); away = time.time(); time.sleep(5); sh(f"am start -W -n {PKG}/com.jeiel85.kkomul.ui.MainActivity"); time.sleep(3)
-during = [w for t, w in log.all if w[0] == "at" and t > away + 2]; check(not during and log.said("held", away), f"nothing moves while the garden is out of sight, nor when it is back ({during[:3]})")
+t = go(); check(log.wait("at", 8, t) is not None, "it goes on"); home = time.time(); sh("input keyevent 3"); away = time.time(); time.sleep(5); sh(f"am start -W -n {PKG}/com.jeiel85.kkomul.ui.MainActivity"); time.sleep(3)
+during = [w for t, w in log.all if w[0] == "at" and t > away + 2]; check(not during and log.said("held", home), f"nothing moves while the garden is out of sight, nor when it is back ({during[:3]})")
 worm.follow(); last = log.said("at", t0)[-1]; g = garden(); shot("4-waiting")
 check(g is not None and named(ON, g["xml"]) and g["head"] == worm.body[0] and g["long"] == len(worm.body), f"it waits where it was: the screen says square {g and g['head']}, the log said {last}")
 s2, b = saved(); check(s2 is not None and s2["began"] and not s2["over"] and s2["body"] == worm.body and s2["score"] == g["score"], f"and that is what is written down: {s2 and s2['body'][:4]}, {s2 and s2['score']} points")
@@ -235,6 +235,7 @@ sh("settings put system font_scale 1.0"); time.sleep(1); start(); log.take(); UP
 adb("uninstall", PKG); adb("install", "-r", RELEASE); PKG = "com.jeiel85.kkomul"
 g = start(); check(g["score"] == 0 and g["long"] == 3 and named(HINT, g["xml"]), "the release build opens on a new garden")
 tap(UPKEY); check(lambda: (garden() or {}).get("panel") == "over", "the release build's caterpillar sets off and reaches the fence", seconds=20); shot("9-release")
-crashes = adb("logcat", "-d", "-t", "4000"); bad = [l for l in crashes.splitlines() if "FATAL EXCEPTION" in l or ("AndroidRuntime" in l and "kkomul" in l)]
+# (Only this app's crashes: another app of the emulator may well have crashed meanwhile.)
+crashes = adb("logcat", "-b", "crash", "-d"); bad = [l for l in crashes.splitlines() if "com.jeiel85.kkomul" in l]
 check(not bad, f"nothing crashed: {bad[:3]}")
 print("all good", flush=True)
