@@ -197,7 +197,7 @@ if apple: ate = log.said("ate", t0); check(int(apple[0][2]) == 3 + sum(1 for w i
 
 # Out of sight it stands still, and it waits to be sent on when the garden is back.
 t = go(); check(log.wait("at", 8, t) is not None, "it goes on"); home = time.time(); sh("input keyevent 3"); away = time.time(); time.sleep(5); sh(f"am start -W -n {PKG}/com.jeiel85.kkomul.ui.MainActivity"); time.sleep(3)
-during = [w for t, w in log.all if w[0] == "at" and t > away + 2]; check(not during and log.said("held", home), f"nothing moves while the garden is out of sight, nor when it is back ({during[:3]})")
+log.take(); during = [w for t, w in log.all if w[0] == "at" and t > away + 2]; check(not during and log.said("held", home), f"nothing moves while the garden is out of sight, nor when it is back ({during[:3]})")
 worm.follow(); last = log.said("at", t0)[-1]; g = garden(); shot("4-waiting")
 check(g is not None and named(ON, g["xml"]) and g["head"] == worm.body[0] and g["long"] == len(worm.body), f"it waits where it was: the screen says square {g and g['head']}, the log said {last}")
 s2, b = saved(); check(s2 is not None and s2["began"] and not s2["over"] and s2["body"] == worm.body and s2["score"] == g["score"], f"and that is what is written down: {s2 and s2['body'][:4]}, {s2 and s2['score']} points")
